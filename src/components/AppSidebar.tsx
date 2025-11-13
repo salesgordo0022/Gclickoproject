@@ -37,6 +37,8 @@ import { Separator } from "@/components/ui/separator";
 const menuItems = [
   { title: "Painel de Controle", url: "/", icon: LayoutDashboard },
   { title: "Atividades", url: "/tasks", icon: ListTodo },
+  { title: "Controle de Processos", url: "/process-control", icon: Briefcase },
+  { title: "Gerar Tarefas", url: "/task-generator", icon: Star },
   { title: "Equipe", url: "/team", icon: Users },
 ];
 
