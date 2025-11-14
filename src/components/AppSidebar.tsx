@@ -3,20 +3,21 @@ import {
   LayoutDashboard, 
   ListTodo, 
   Users, 
-  Settings, 
   HelpCircle, 
   Search,
   ChevronDown,
-  UserPlus,
-  Cog,
-  Play,
   LogOut,
   Briefcase,
-  Calendar,
+  Star,
   Building2,
-  Star
+  GitBranch,
+  Workflow,
+  Play
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
+import { supabase } from "@/integrations/supabase/client";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import {
   Sidebar,
   SidebarContent,
@@ -42,28 +43,21 @@ const menuItems = [
   { title: "Equipe", url: "/team", icon: Users },
 ];
 
-const cadastrosItems = [
-  "Cargos",
-  "Categoria de Tempo",
-  "Clientes",
-  "Departamentos",
-  "Feriados",
-  "Sites Favoritos",
-  "Usuários"
-];
-
-const configuracoesItems = [
-  "API",
-  "Permissões",
-  "Integrações",
-  "Notificações"
-];
 
 export function AppSidebar() {
   const { open } = useSidebar();
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
-  const [cadastrosOpen, setCadastrosOpen] = useState(true);
-  const [configOpen, setConfigOpen] = useState(false);
+
+  const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error("Erro ao sair");
+      return;
+    }
+    toast.success("Logout realizado com sucesso!");
+    navigate("/auth");
+  };
 
   return (
     <Sidebar className="border-r border-sidebar-border animate-slide-in-right">
@@ -133,49 +127,6 @@ export function AppSidebar() {
 
         {open && (
           <>
-            <Separator className="my-4 bg-sidebar-border" />
-
-            {/* Cadastros Submenu */}
-            <SidebarGroup>
-              <Collapsible open={cadastrosOpen} onOpenChange={setCadastrosOpen}>
-                <CollapsibleTrigger className="flex items-center gap-2 px-4 py-2 w-full hover:bg-sidebar-accent rounded-lg transition-colors">
-                  <UserPlus className="h-4 w-4" />
-                  <span className="font-bold text-[15px]">Cadastros</span>
-                  <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${cadastrosOpen ? 'rotate-180' : ''}`} />
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-[28px] pt-2 space-y-1 animate-accordion-down">
-                  {cadastrosItems.map((item) => (
-                    <button
-                      key={item}
-                      className="block w-full text-left px-4 py-1.5 text-[15px] text-sidebar-foreground/80 hover:text-primary hover:bg-sidebar-accent rounded transition-colors"
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </CollapsibleContent>
-              </Collapsible>
-            </SidebarGroup>
-
-            {/* Configurações Submenu */}
-            <SidebarGroup>
-              <Collapsible open={configOpen} onOpenChange={setConfigOpen}>
-                <CollapsibleTrigger className="flex items-center gap-2 px-4 py-2 w-full hover:bg-sidebar-accent rounded-lg transition-colors">
-                  <Cog className="h-4 w-4" />
-                  <span className="font-bold text-[15px]">Configurações</span>
-                  <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${configOpen ? 'rotate-180' : ''}`} />
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pl-[30px] pt-2 space-y-1 animate-accordion-down">
-                  {configuracoesItems.map((item) => (
-                    <button
-                      key={item}
-                      className="block w-full text-left px-4 py-1.5 text-[15px] text-sidebar-foreground/80 hover:text-primary hover:bg-sidebar-accent rounded transition-colors"
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </CollapsibleContent>
-              </Collapsible>
-            </SidebarGroup>
           </>
         )}
       </SidebarContent>
@@ -191,10 +142,8 @@ export function AppSidebar() {
           <HelpCircle className="h-5 w-5 flex-shrink-0" />
           {open && <span className="text-[15px]">Ajuda</span>}
         </button>
-
-        <Separator className="my-2 bg-sidebar-border" />
         
-        <button className="flex items-center gap-3 px-4 py-3 rounded-lg transition-all hover:bg-sidebar-accent hover-scale w-full text-sidebar-foreground">
+        <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-3 rounded-lg transition-all hover:bg-sidebar-accent hover-scale w-full text-sidebar-foreground">
           <LogOut className="h-5 w-5 flex-shrink-0" />
           {open && <span className="text-[15px]">Sair</span>}
         </button>
