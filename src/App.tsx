@@ -11,6 +11,9 @@ import Index from "./pages/Index";
 import Tasks from "./pages/Tasks";
 import ProcessControl from "./pages/ProcessControl";
 import TaskGenerator from "./pages/TaskGenerator";
+import GenerateActivity from "./pages/GenerateActivity";
+import GenerateProcess from "./pages/GenerateProcess";
+import GenerateWorkflow from "./pages/GenerateWorkflow";
 import Team from "./pages/Team";
 import Auth from "./pages/Auth";
 import Departments from "./pages/Departments";
@@ -19,6 +22,7 @@ import Activities from "./pages/Activities";
 import Processes from "./pages/Processes";
 import Workflows from "./pages/Workflows";
 import NotFound from "./pages/NotFound";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 const queryClient = new QueryClient();
 
@@ -53,10 +57,11 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
+      <ErrorBoundary>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
           <Route path="/auth" element={<Auth />} />
           <Route
             path="/*"
@@ -76,6 +81,9 @@ const App = () => (
                         <Route path="/tasks" element={<Tasks />} />
                         <Route path="/process-control" element={<ProcessControl />} />
                         <Route path="/task-generator" element={<TaskGenerator />} />
+                        <Route path="/generate-activity" element={<GenerateActivity />} />
+                        <Route path="/generate-process" element={<GenerateProcess />} />
+                        <Route path="/generate-workflow" element={<GenerateWorkflow />} />
                         <Route path="/team" element={<Team />} />
                         <Route path="/departments" element={<Departments />} />
                         <Route path="/users" element={<Users />} />
@@ -90,8 +98,9 @@ const App = () => (
               </ProtectedRoute>
             }
           />
-        </Routes>
-      </BrowserRouter>
+          </Routes>
+        </BrowserRouter>
+      </ErrorBoundary>
     </TooltipProvider>
   </QueryClientProvider>
 );

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,16 +12,8 @@ import { ptBR } from "date-fns/locale";
 import { CalendarIcon, Plus, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-
-const departments = [
-  "TI",
-  "CERTIFICADO DIGITAL",
-  "COMERCIAL",
-  "CONTABILIDADE",
-  "DEPARTAMENTO PESSOAL",
-  "DIRETORIA",
-  "FINANCEIRO",
-];
+import { Checkbox } from "@/components/ui/checkbox";
+import { supabase } from "@/integrations/supabase/client";
 
 const priorities = [
   { value: "low", label: "Baixa", color: "text-green-600" },
@@ -32,39 +24,125 @@ const priorities = [
 
 const TaskGenerator = () => {
   const { toast } = useToast();
+  const [generatorType, setGeneratorType] = useState<"task" | "activity" | "process" | "workflow">("activity");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [department, setDepartment] = useState("");
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [departmentId, setDepartmentId] = useState("");
   const [responsible, setResponsible] = useState("");
   const [priority, setPriority] = useState("");
   const [startDate, setStartDate] = useState<Date>();
   const [deadline, setDeadline] = useState<Date>();
+  const [cancellationType, setCancellationType] = useState("");
+  const [requiresJustification, setRequiresJustification] = useState(false);
+  const [deadlineDays, setDeadlineDays] = useState<number>(0);
+  const [emailNotification, setEmailNotification] = useState<boolean>(false);
+
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      const { data, error } = await supabase
+        .from("departments")
+        .select("id, name")
+        .order("name");
+      if (error) {
+        toast({ title: "Erro", description: "Falha ao carregar departamentos", variant: "destructive" });
+        return;
+      }
+      setDepartments(data || []);
+    };
+    fetchDepartments();
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!title || !department || !responsible || !priority) {
-      toast({
-        title: "Erro",
-        description: "Por favor, preencha todos os campos obrigatórios",
-        variant: "destructive",
-      });
-      return;
-    }
+    const run = async () => {
+      if (generatorType === "task") {
+        if (!title || !responsible || !priority) {
+          toast({ title: "Erro", description: "Preencha título, responsável e prioridade", variant: "destructive" });
+          return;
+        }
+        toast({ title: "Tarefa criada com sucesso!", description: `"${title}" foi adicionada ao sistema` });
+        setTitle("");
+        setDescription("");
+        setResponsible("");
+        setPriority("");
+        setStartDate(undefined);
+        setDeadline(undefined);
+        return;
+      }
 
-    toast({
-      title: "Tarefa criada com sucesso!",
-      description: `"${title}" foi adicionada ao sistema`,
-    });
+      if (generatorType === "activity") {
+        if (!title || !departmentId) {
+          toast({ title: "Erro", description: "Informe título e departamento", variant: "destructive" });
+          return;
+        }
+        const activityData = {
+          title,
+          description,
+          department_id: departmentId,
+          cancellation_type: cancellationType || null,
+          requires_justification: requiresJustification,
+        };
+        const { error } = await supabase.from("activities").insert(activityData);
+        if (error) {
+          toast({ title: "Erro ao criar atividade", description: error.message, variant: "destructive" });
+          return;
+        }
+        toast({ title: "Atividade criada!", description: `"${title}" adicionada com sucesso` });
+        setTitle("");
+        setDescription("");
+        setDepartmentId("");
+        setCancellationType("");
+        setRequiresJustification(false);
+        return;
+      }
 
-    // Reset form
-    setTitle("");
-    setDescription("");
-    setDepartment("");
-    setResponsible("");
-    setPriority("");
-    setStartDate(undefined);
-    setDeadline(undefined);
+      if (generatorType === "process") {
+        if (!title) {
+          toast({ title: "Erro", description: "Informe o nome do processo", variant: "destructive" });
+          return;
+        }
+        const processData = {
+          name: title,
+          description,
+          reference_date: startDate ? format(startDate, "yyyy-MM-dd") : null,
+          deadline_days: Number.isFinite(deadlineDays) ? deadlineDays : 0,
+          email_notification: emailNotification,
+        };
+        const { error } = await supabase.from("processes").insert(processData);
+        if (error) {
+          toast({ title: "Erro ao criar processo", description: error.message, variant: "destructive" });
+          return;
+        }
+        toast({ title: "Processo criado!", description: `"${title}" adicionado com sucesso` });
+        setTitle("");
+        setDescription("");
+        setStartDate(undefined);
+        setDeadlineDays(0);
+        setEmailNotification(false);
+        return;
+      }
+
+      if (generatorType === "workflow") {
+        if (!title) {
+          toast({ title: "Erro", description: "Informe o nome do fluxo", variant: "destructive" });
+          return;
+        }
+        const workflowData = { name: title, description };
+        const { error } = await supabase.from("workflows").insert(workflowData);
+        if (error) {
+          toast({ title: "Erro ao criar fluxo", description: error.message, variant: "destructive" });
+          return;
+        }
+        toast({ title: "Fluxo criado!", description: `"${title}" adicionado com sucesso` });
+        setTitle("");
+        setDescription("");
+        return;
+      }
+    };
+
+    run();
   };
 
   const handleAIGenerate = () => {
@@ -86,10 +164,8 @@ const TaskGenerator = () => {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold mb-2">Gerador de Tarefas</h1>
-          <p className="text-muted-foreground">
-            Crie novas tarefas ou gere automaticamente com IA
-          </p>
+          <h1 className="text-3xl font-bold mb-2">Gerador</h1>
+          <p className="text-muted-foreground">Crie Atividades, Processos, Fluxos ou Tarefas</p>
         </div>
         <Button onClick={handleAIGenerate} variant="outline" className="border-primary text-primary hover:bg-primary/10">
           <Sparkles className="h-4 w-4 mr-2" />
@@ -101,17 +177,45 @@ const TaskGenerator = () => {
         {/* Form Card */}
         <Card className="animate-fade-in">
           <CardHeader>
-            <CardTitle>Nova Tarefa</CardTitle>
+            <CardTitle>Novo Item</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="title">Título da Tarefa *</Label>
+                <Label htmlFor="type">Tipo de Geração *</Label>
+                <Select value={generatorType} onValueChange={(v) => setGeneratorType(v as any)} required>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="activity">Atividade</SelectItem>
+                    <SelectItem value="process">Processo</SelectItem>
+                    <SelectItem value="workflow">Fluxo</SelectItem>
+                    <SelectItem value="task">Tarefa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="title">
+                  {generatorType === "activity" && "Título da Atividade *"}
+                  {generatorType === "process" && "Nome do Processo *"}
+                  {generatorType === "workflow" && "Nome do Fluxo *"}
+                  {generatorType === "task" && "Título da Tarefa *"}
+                </Label>
                 <Input
                   id="title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex: Revisar documentação do cliente"
+                  placeholder={
+                    generatorType === "activity"
+                      ? "Ex: Coletar documentos do cliente"
+                      : generatorType === "process"
+                      ? "Ex: Onboarding de novo cliente"
+                      : generatorType === "workflow"
+                      ? "Ex: Fluxo mensal de faturamento"
+                      : "Ex: Revisar documentação do cliente"
+                  }
                   required
                 />
               </div>
@@ -127,108 +231,158 @@ const TaskGenerator = () => {
                 />
               </div>
 
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="department">Departamento *</Label>
-                  <Select value={department} onValueChange={setDepartment} required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {departments.map((dept) => (
-                        <SelectItem key={dept} value={dept}>
-                          {dept}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              {generatorType === "activity" && (
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="department">Departamento *</Label>
+                    <Select value={departmentId} onValueChange={setDepartmentId} required>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.id}>
+                            {dept.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="cancellation">Tipo de Cancelamento</Label>
+                    <Input
+                      id="cancellation"
+                      value={cancellationType}
+                      onChange={(e) => setCancellationType(e.target.value)}
+                      placeholder="Opcional: motivo/tipo de cancelamento"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="justification" checked={requiresJustification} onCheckedChange={(v) => setRequiresJustification(!!v)} />
+                    <Label htmlFor="justification">Exige justificativa para cancelamento</Label>
+                  </div>
                 </div>
+              )}
 
-                <div className="space-y-2">
-                  <Label htmlFor="responsible">Responsável *</Label>
-                  <Input
-                    id="responsible"
-                    value={responsible}
-                    onChange={(e) => setResponsible(e.target.value)}
-                    placeholder="Nome do responsável"
-                    required
-                  />
+              {generatorType === "task" && (
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="responsible">Responsável *</Label>
+                    <Input
+                      id="responsible"
+                      value={responsible}
+                      onChange={(e) => setResponsible(e.target.value)}
+                      placeholder="Nome do responsável"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="priority">Prioridade *</Label>
+                    <Select value={priority} onValueChange={setPriority} required>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione a prioridade..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {priorities.map((p) => (
+                          <SelectItem key={p.value} value={p.value}>
+                            <span className={p.color}>{p.label}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="space-y-2">
-                <Label htmlFor="priority">Prioridade *</Label>
-                <Select value={priority} onValueChange={setPriority} required>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione a prioridade..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {priorities.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        <span className={p.color}>{p.label}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Data de Início</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "w-full justify-start text-left font-normal",
-                          !startDate && "text-muted-foreground"
-                        )}
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {startDate ? format(startDate, "PPP", { locale: ptBR }) : "Selecione..."}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        selected={startDate}
-                        onSelect={setStartDate}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+              {generatorType === "process" && (
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Data de Referência</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !startDate && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {startDate ? format(startDate, "PPP", { locale: ptBR }) : "Selecione..."}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar mode="single" selected={startDate} onSelect={setStartDate} initialFocus />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Prazo (dias)</Label>
+                    <Input
+                      type="number"
+                      value={deadlineDays}
+                      onChange={(e) => setDeadlineDays(parseInt(e.target.value || "0", 10))}
+                      placeholder="0"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox id="emailNotify" checked={emailNotification} onCheckedChange={(v) => setEmailNotification(!!v)} />
+                    <Label htmlFor="emailNotify">Enviar notificação por e-mail</Label>
+                  </div>
                 </div>
+              )}
 
-                <div className="space-y-2">
-                  <Label>Prazo</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "w-full justify-start text-left font-normal",
-                          !deadline && "text-muted-foreground"
-                        )}
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {deadline ? format(deadline, "PPP", { locale: ptBR }) : "Selecione..."}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        selected={deadline}
-                        onSelect={setDeadline}
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+              {generatorType === "task" && (
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Data de Início</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !startDate && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {startDate ? format(startDate, "PPP", { locale: ptBR }) : "Selecione..."}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar mode="single" selected={startDate} onSelect={setStartDate} initialFocus />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Prazo</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !deadline && "text-muted-foreground"
+                          )}
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {deadline ? format(deadline, "PPP", { locale: ptBR }) : "Selecione..."}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar mode="single" selected={deadline} onSelect={setDeadline} initialFocus />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <Button type="submit" className="w-full bg-primary hover:bg-primary/90">
                 <Plus className="h-4 w-4 mr-2" />
-                Criar Tarefa
+                {generatorType === "activity" && "Criar Atividade"}
+                {generatorType === "process" && "Criar Processo"}
+                {generatorType === "workflow" && "Criar Fluxo"}
+                {generatorType === "task" && "Criar Tarefa"}
               </Button>
             </form>
           </CardContent>
